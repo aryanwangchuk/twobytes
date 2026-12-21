@@ -1,0 +1,14 @@
+{
+  "name": "twobytes",
+  "version": "0.1.0",
+  "description": "Fix MP4 and MOV files that will not open on a Mac or iPhone, play sideways or look stretched. No re-encoding, no upload.",
+  "type": "module",
+  "bin": { "twobytes": "bin/twobytes.js" },
+  "exports": { ".": "./src/index.js" },
+  "files": ["bin", "src"],
+  "engines": { "node": ">=20" },
+  "scripts": { "test": "node --test test/*.test.js" },
+  "keywords": ["hevc", "h265", "hvc1", "hev1", "mp4", "mov", "quicktime", "rotate-video", "aspect-ratio", "lossless", "video"],
+  "license": "MIT",
+  "repository": { "type": "git", "url": "git+https://github.com/aryanwangchuk/twobytes.git" }
+}

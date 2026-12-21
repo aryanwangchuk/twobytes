@@ -1,0 +1,40 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>twobytes: fix a video that will not open on a Mac or iPhone</title>
+<meta name="description" content="Fix HEVC videos that will not open on a Mac or iPhone, and videos that play sideways or stretched. No re-encoding, no quality loss, nothing uploaded.">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; media-src blob:; connect-src 'none'; base-uri 'none'; form-action 'none'">
+<link rel="icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 16 16'%3E%3Crect width='16' height='16' rx='4' fill='%230071e3'/%3E%3Crect x='3.5' y='4' width='3.6' height='8' rx='1.2' fill='%23fff'/%3E%3Crect x='8.9' y='4' width='3.6' height='8' rx='1.2' fill='%23fff'/%3E%3C/svg%3E">
+<link rel="stylesheet" href="site/style.css">
+<style>
+  .well.one { max-width: 640px; margin: auto; padding-block: 52px 46px; }
+  .try { text-align: center; margin: 8px 0 0; } .try button { background: none; padding: 0 12px; } .try button:hover { background: none; text-decoration: underline; }
+  .film { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.1fr); gap: 36px; align-items: center; animation: rise .6s cubic-bezier(.2, .7, .2, 1); }
+  .stage { display: grid; place-items: center; height: 340px; background: var(--fill); border-radius: 18px; overflow: hidden; color: var(--soft); font-size: 15px; text-align: center; }
+  .stage video { max-width: 100%; max-height: 340px; } .stage p { padding: 0 28px; margin: 0; }
+  .film h2 { margin: 4px 0 8px; text-wrap: balance; } .film p { margin: 0 0 10px; overflow-wrap: anywhere; } .film .name { font-size: 15px; }
+  .rows { margin: 18px 0 22px; border-block: 1px solid var(--line); } .rows div { display: flex; align-items: center; justify-content: space-between; min-height: 60px; } .rows > div + label > div { border-top: 1px solid var(--line); }
+  .rows button { padding: 0 16px; margin-left: 8px; } .film .main { width: 100%; min-height: 50px; } .film .main:disabled { background: var(--fill); color: var(--soft); cursor: default; transform: none; } .film .small { font-size: 14px; margin: 12px 0 0; text-align: center; }
+  @media (max-width: 760px) { .film { grid-template-columns: minmax(0, 1fr); gap: 22px; } .stage { height: 230px; } .stage video { max-height: 230px; } }
+</style>
+</head>
+<body>
+<nav><div><b>twobytes</b><a class="far" href="https://aryanwangchuk.github.io/cutdiff/">Cuts</a><a class="far" href="https://aryanwangchuk.github.io/scriptdiff/">Scripts</a><a class="far" href="https://aryanwangchuk.github.io/music-cue-sheet/">Cue sheets</a><a href="https://github.com/aryanwangchuk/twobytes">GitHub</a></div></nav>
+<header>
+  <h1>Make the video open.</h1>
+  <p class="lead">For videos that will not play on a Mac or iPhone, play sideways or look stretched. Fixed in a second, at full quality.</p>
+</header>
+<main>
+  <label class="well one" id="well"><span>Your video</span><b>Drop a file here</b><span class="soft meta">MP4 or MOV, any size</span><i class="pill" style="font-style:normal" aria-hidden="true">Choose file</i><input type="file" multiple accept="video/mp4,video/quicktime,.mp4,.mov,.m4v"></label>
+  <p class="soft note">Your video stays on this computer. The page is blocked from sending anything.</p>
+  <p class="try"><button id="try">Try it with a broken file</button></p>
+  <div id="films" aria-live="polite"></div>
+  <h2>Why it is quick</h2>
+  <div class="card"><p style="margin:0;max-width:68ch">A video file starts or ends with a small header that says what is inside, which way up it goes and what shape it is. When one of those is wrong, the picture itself is usually fine. twobytes corrects the header and leaves the picture and sound exactly as they were, so nothing is converted and nothing is lost. The usual fix for a video that will not open on a Mac changes two bytes.</p></div>
+</main>
+<footer>Free and open source. <a href="https://github.com/aryanwangchuk/twobytes">Get the command-line version</a></footer>
+<script type="module" src="site/app.js"></script>
+</body>
+</html>
