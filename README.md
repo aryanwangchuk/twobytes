@@ -39,8 +39,9 @@ With FFmpeg, the label fix is `ffmpeg -i in.mp4 -c copy -tag:v hvc1 out.mp4`.
 - FFmpeg found the picture and sound identical before and after in 38 fixes, turns and reshapes.
 - A 90° turn gives the same picture, pixel for pixel, as FFmpeg turning the pixels.
 - 1,600 damaged files neither crash it nor hang it.
+- In Safari on an iPhone (iOS 18.6, simulated), four HEVC files that were refused all play after the fix.
 
-It has not been tried on an iPhone, or on a real Dolby Vision file.
+It has not been tried on a real Dolby Vision file.
 
 ## Limits
 
@@ -51,6 +52,6 @@ It has not been tried on an iPhone, or on a real Dolby Vision file.
 
 ## See also
 
-[cutdiff](https://github.com/aryanwangchuk/cutdiff) compares two cuts, [scriptdiff](https://github.com/aryanwangchuk/scriptdiff) compares two drafts of a script, [music-cue-sheet](https://github.com/aryanwangchuk/music-cue-sheet) lists the music in an edit, and [vidhouse](https://github.com/aryanwangchuk/vidhouse) checks how video plays on a web page.
+[recue](https://github.com/aryanwangchuk/recue) moves subtitles to a new cut, [cutdiff](https://github.com/aryanwangchuk/cutdiff) compares two cuts, [scriptdiff](https://github.com/aryanwangchuk/scriptdiff) compares two drafts of a script, [music-cue-sheet](https://github.com/aryanwangchuk/music-cue-sheet) lists the music in an edit, and [vidhouse](https://github.com/aryanwangchuk/vidhouse) checks how video plays on a web page.
 
 MIT licence.
