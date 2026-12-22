@@ -1,0 +1,21 @@
+name: It got something wrong
+description: Videos it did not fix
+body:
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: sample
+    attributes:
+      label: Something that shows it
+      description: "The line it prints for your file, and what the file came from. Please do not attach private videos."
+    validations:
+      required: true
+  - type: input
+    id: where
+    attributes:
+      label: Where did you run it?
+      description: The web page and browser, or the command and its --version
