@@ -84,3 +84,19 @@ test('the command saves a copy, keeps the original and its date, and never overw
   assert.equal(run('--in-place', f).status, 0); assert.deepEqual(readFileSync(f), readFileSync(join(dir, 'a-fixed.mp4')));
   assert.equal(run('--turn', '45', f).status, 2); assert.equal(run(join(dir, 'none.mp4')).status, 2);
 });
+
+test('the index moves to the front and still points at the same picture', async () => {
+  for (const f of ['hev1.mp4', 'no-settings.mp4']) {
+    const b = Buffer.from(load(f)), at = b.indexOf('moov') - 4, len = b.readUInt32BE(at), ftyp = b.readUInt32BE(0);
+    // Put the index last, as a camera does.
+    const moov = Buffer.from(b.subarray(at, at + len)), k = moov.indexOf('stco'), early = at < b.indexOf('mdat');
+    if (early) for (let i = 0; i < moov.readUInt32BE(k + 8); i++) moov.writeUInt32BE(moov.readUInt32BE(k + 12 + 4 * i) - len, k + 12 + 4 * i);
+    const late = new Uint8Array(Buffer.concat([b.subarray(0, at), b.subarray(at + len), moov]));
+    assert.equal((await inspect(as(late))).late, true); assert.equal(firstFrame(late), firstFrame(b));
+    const { r, out } = await apply(late, { front: true });
+    assert.equal(r.moved, true); assert.equal(out.length, late.length + r.grew); assert.equal(Buffer.from(out).indexOf('moov') - 4, ftyp);
+    assert.equal(firstFrame(out), firstFrame(b)); assert.equal((await inspect(as(out))).late, false);
+    assert.equal((await apply(out, { front: true })).r.same, true);
+    assert.ok(!(await apply(late)).r.moved);
+  }
+});

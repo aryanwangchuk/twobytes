@@ -19,17 +19,20 @@ async function add(file) {
   const stage = el('div', { className: 'stage' }), title = el('h2'), detail = el('p', { className: 'soft' }), small = el('p', { className: 'soft small' });
   const save = el('button', { className: 'main', textContent: 'Save the fixed video' });
   const shape = el('select', {}, el('option', { value: '', textContent: `As it is (${shapeName(info.shape)})` }), ...SHAPES.map(([name, w, h]) => el('option', { value: `${w}:${h}`, textContent: name })));
+  const web = el('input', { type: 'checkbox' });
+  web.onchange = () => draw();
   let turn = 0, url, turnNow = 0;
   const turnBy = (d) => { turn = (turn + d + 360) % 360; draw(); };
   const left = el('button', { textContent: 'Left', ariaLabel: 'Turn left' }), right = el('button', { textContent: 'Right', ariaLabel: 'Turn right' });
   left.onclick = () => turnBy(270); right.onclick = () => turnBy(90); shape.onchange = () => draw();
   card.append(stage, el('div', {}, el('p', { className: 'soft name', textContent: `${file.name}, ${info.codec}` }), title, detail,
-    el('div', { className: 'rows' }, el('div', {}, 'Turn', el('span', {}, left, right)), el('label', { style: 'display:contents' }, el('div', {}, 'Shape', shape))), save, small));
+    el('div', { className: 'rows' }, el('div', {}, 'Turn', el('span', {}, left, right)), el('label', { style: 'display:contents' }, el('div', {}, 'Shape', shape)),
+    info.late ? el('label', { style: 'display:contents' }, el('div', {}, 'Start sooner on web pages', web)) : ''), save, small));
 
   async function draw() {
     const mine = ++turnNow, chosen = shape.value ? shape.value.split(':').map(Number) : null;
     let r, problem = '';
-    try { r = await fix(reader(file), { turn, shape: chosen }); } catch (e) { problem = e.message; }
+    try { r = await fix(reader(file), { turn, shape: chosen, front: web.checked }); } catch (e) { problem = e.message; }
     if (mine !== turnNow) return;
     const changed = r && !r.same;
     title.textContent = label ? label.title : other ? other.title : changed ? 'Ready to save' : info.note ? 'Not a label problem' : 'Nothing wrong with its labels';
@@ -37,7 +40,7 @@ async function add(file) {
     detail.textContent = problem || (label ?? other)?.detail || info.note || (changed ? 'The new copy will play the way you see it here.' : 'If it plays sideways or stretched, set it right below.');
     save.disabled = !changed;
     save.textContent = changed ? (label ? 'Save the fixed video' : 'Save the new copy') : 'Nothing to save yet';
-    small.textContent = changed ? (r.grew ? `Adds ${r.grew} bytes to the header. The picture and sound stay the same.` : `Changes ${r.count} of ${n(file.size)} bytes. The picture and sound stay the same.`) : '';
+    small.textContent = changed ? (r.moved ? 'Moves the index to the front of the file, so a page can start playing it at once. The picture and sound stay the same.' : r.grew ? `Adds ${r.grew} bytes to the header. The picture and sound stay the same.` : `Changes ${r.count} of ${n(file.size)} bytes. The picture and sound stay the same.`) : '';
     // The pieces of the original are only pointed at, so even a very large file is ready at once.
     const out = r ? new Blob(r.parts.map((p) => (p instanceof Uint8Array ? p : file.slice(p.from, p.to))), { type: /\.mov$/i.test(file.name) ? 'video/quicktime' : 'video/mp4' }) : file;
     const old = url; url = URL.createObjectURL(out);

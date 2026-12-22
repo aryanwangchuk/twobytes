@@ -27,9 +27,13 @@ npx github:aryanwangchuk/twobytes clip.mp4
   Fixed. Changed 2 of 354,518 bytes. Saved clip-fixed.mp4
 ```
 
-Give it a whole folder with `*.mp4`. `--turn 90` turns the picture clockwise, `--shape 16:9` sets the shape, `--check` only reports, `--out <folder>` puts the copies elsewhere, and `--in-place` changes the original. It needs Node 20 and installs nothing else.
+Give it a whole folder with `*.mp4`. `--turn 90` turns the picture clockwise, `--shape 16:9` sets the shape, `--web` moves the index to the front, `--check` only reports, `--out <folder>` puts the copies elsewhere, and `--in-place` changes the original. It needs Node 20 and installs nothing else.
 
 As a library: `import { inspect, fix } from 'twobytes'`. It works in Node and in the browser.
+
+## Starting sooner on web pages
+
+Cameras and many exporters write the index at the end of the file, because they only know it once they finish. On a web page that can delay the first frame. `--web`, or the switch on the page, moves it to the front.
 
 With FFmpeg, the label fix is `ffmpeg -i in.mp4 -c copy -tag:v hvc1 out.mp4`.
 
@@ -38,10 +42,10 @@ With FFmpeg, the label fix is `ffmpeg -i in.mp4 -c copy -tag:v hvc1 out.mp4`.
 - Seven HEVC files, five of them from Chromium's public test videos, went from refused to playing in AVFoundation, the software QuickTime and Safari are built on.
 - FFmpeg found the picture and sound identical before and after in 38 fixes, turns and reshapes.
 - A 90° turn gives the same picture, pixel for pixel, as FFmpeg turning the pixels.
+- 17 videos had their index moved to the front. FFmpeg found every frame of picture and sound identical.
+- Two real Dolby Vision files work. One was labelled `hev1`: macOS refused it before the fix and plays it after.
 - 1,600 damaged files neither crash it nor hang it.
 - In Safari on an iPhone (iOS 18.6, simulated), four HEVC files that were refused all play after the fix.
-
-It has not been tried on a real Dolby Vision file.
 
 ## Limits
 

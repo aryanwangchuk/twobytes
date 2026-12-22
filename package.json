@@ -1,6 +1,6 @@
 {
   "name": "twobytes",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "description": "Fix MP4 and MOV files that will not open on a Mac or iPhone, play sideways or look stretched. No re-encoding, no upload.",
   "type": "module",
   "bin": { "twobytes": "bin/twobytes.js" },

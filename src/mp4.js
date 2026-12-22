@@ -37,7 +37,7 @@ async function header(file) {
   const first = await file.read(0, 16);
   if (u32(first, 0) === 0x1a45dfa3) throw new NotFixable('This is an MKV or WebM file. Only MP4 and MOV files have this kind of label.');
   if (str(first, 0) === 'RIFF') throw new NotFixable('This is an AVI file. Only MP4 and MOV files have this kind of label.');
-  let at = 0, moov = null, fragmented = false, known = 0;
+  let at = 0, moov = null, fragmented = false, known = 0, data = null, front = 0, loose = false;
   for (let n = 0; at + 8 <= file.size && n < 1e5; n++) {
     const h = await file.read(at, 16);
     let size = u32(h, 0);
@@ -45,10 +45,13 @@ async function header(file) {
     if (size === 1) size = u64(h, 8); else if (size === 0) size = file.size - at;
     if (['ftyp', 'moov', 'mdat', 'free', 'skip', 'wide', 'moof', 'uuid', 'pnot', 'styp', 'sidx', 'meta'].includes(type)) known++;
     if (!known || size < 8) break;
+    if (type === 'ftyp' && at === 0) front = size;
+    if (type === 'mdat') data ??= at;
+    if (type === 'meta') loose = true;
     if (type === 'moov') {
       if (at + size > file.size) throw new NotFixable('The end of this file is missing, so it cannot be read. Copy it again from the original.');
       if (size > MAX_HEADER) throw new NotFixable('The header of this file is too large to be real.');
-      moov = { moov: await file.read(at, size), at };
+      moov = { moov: await file.read(at, size), at, late: data !== null };
     }
     // Everything twobytes needs is in the header, so stop once it is clear how the file is laid out.
     if (type === 'moof') { fragmented = true; if (moov) break; }
@@ -57,7 +60,7 @@ async function header(file) {
   if (!known) throw new NotFixable('This is not an MP4 or MOV file.');
   if (!moov) throw new NotFixable('This file has no index, usually because the recording stopped before it was finished. A new label cannot repair that.');
   const root = { body: 0, end: moov.moov.length }, top = find(moov.moov, root, 'moov');
-  return { ...moov, fragmented: fragmented || !!find(moov.moov, top, 'mvex') };
+  return { ...moov, front, loose, fragmented: fragmented || !!find(moov.moov, top, 'mvex') };
 }
 
 function tracks(b) {
@@ -111,10 +114,10 @@ function describe(b, t) {
 
 /** What the file says about itself, and what is wrong with it. */
 export async function inspect(file) {
-  const { moov, at, fragmented } = await header(file);
+  const { moov, at, fragmented, late } = await header(file);
   const t = main(moov);
   if (!t) throw new NotFixable('There is no picture in this file, only sound or data.');
-  const info = { ...describe(moov, t), size: file.size, headerAt: at, fragmented };
+  const info = { ...describe(moov, t), size: file.size, headerAt: at, fragmented, late: late && !fragmented };
   const faults = [];
   if (t.entries.some((e) => e.type === 'encv')) throw new NotFixable('This file is copy-protected, so it can only be played where it was bought.');
   const bad = t.entries.filter((e) => RENAME[e.type]);
@@ -181,10 +184,11 @@ async function gatherSettings(file, b, t, entry) {
  *   label: give HEVC the name Apple's software opens
  *   turn:  90, 180 or 270 degrees clockwise from how it looks now
  *   shape: [16, 9] and so on, as it should look on screen
+ *   front: put the index before the picture, so a web page can start playing at once
  * Returns { parts, changed, grew }. Parts are, in order, pieces of the original ({ from, to }) and new bytes.
  */
-export async function fix(file, { label = true, turn = 0, shape = null } = {}) {
-  const { moov: old, at, fragmented } = await header(file);
+export async function fix(file, { label = true, turn = 0, shape = null, front = false } = {}) {
+  const { moov: old, at, fragmented, late, front: start, loose } = await header(file);
   let b = old.slice(), t = main(b);
   if (!t) throw new NotFixable('There is no picture in this file.');
   const grow = (where, extra) => {
@@ -226,25 +230,28 @@ export async function fix(file, { label = true, turn = 0, shape = null } = {}) {
   }
   for (let k = ((turn % 360) + 360) % 360; k > 0; k -= 90) { const [a, bb, c, d] = getMatrix(b, t); setMatrix(b, t, [-bb, a, -d, c]); }
 
-  const grew = b.length - old.length;
-  if (grew) {
+  const grew = b.length - old.length, moved = front && late && !fragmented;
+  if (moved && loose) throw new NotFixable('This file keeps extra data outside its index, so the index cannot be moved safely.');
+  if (grew || moved) {
     // The picture data moved along, so every address pointing past the header moves with it.
     for (const { stbl } of tracks(b)) for (const x of stbl ? boxes(b, stbl.body, stbl.end) : []) {
       if (x.type !== 'stco' && x.type !== 'co64') continue;
       const wide = x.type === 'co64' ? 8 : 4;
       for (let i = 0, p = x.body + 8; i < u32(b, x.body + 4) && p + wide <= x.end; i++, p += wide) {
         const v = wide === 8 ? u64(b, p) : u32(b, p);
-        if (v < at) continue;
-        if (wide === 4 && v + grew > 0xffffffff) throw new NotFixable('This file is too large for its own index to hold the change.');
-        if (wide === 8) put64(b, p, v + grew); else put32(b, p, v + grew);
+        // With the index in front, everything it passed moves back by its length.
+        const by = v >= at ? grew : moved && v >= start ? b.length : 0;
+        if (!by) continue;
+        if (wide === 4 && v + by > 0xffffffff) throw new NotFixable('This file is too large for its own index to hold the change.');
+        if (wide === 8) put64(b, p, v + by); else put32(b, p, v + by);
       }
     }
   }
   const changed = [];
-  if (!grew) for (let i = 0; i < b.length; i++) if (b[i] !== old[i]) {
+  if (!grew && !moved) for (let i = 0; i < b.length; i++) if (b[i] !== old[i]) {
     const last = changed[changed.length - 1];
     if (last && last.at + last.now.length === at + i) { last.was.push(old[i]); last.now.push(b[i]); } else changed.push({ at: at + i, was: [old[i]], now: [b[i]] });
   }
-  const same = !grew && !changed.length;
-  return { same, grew, changed, count: grew ? null : changed.reduce((n, c) => n + c.now.length, 0), parts: [{ from: 0, to: at }, b, { from: at + old.length, to: file.size }] };
+  const same = !grew && !moved && !changed.length, rest = { from: at + old.length, to: file.size };
+  return { same, grew, moved, changed, count: grew || moved ? null : changed.reduce((n, c) => n + c.now.length, 0), parts: moved ? [{ from: 0, to: start }, b, { from: start, to: at }, rest] : [{ from: 0, to: at }, b, rest] };
 }

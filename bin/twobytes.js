@@ -12,6 +12,7 @@ const HELP = `
   twobytes <files>        Fix HEVC files that will not open on a Mac or iPhone
     --turn <degrees>      Also turn the picture clockwise: 90, 180 or 270
     --shape <w:h>         Also set the shape: 16:9, 4:3, 2.39 and so on
+    --web                 Also move the index to the front, so web pages can play it at once
     --check               Only say what is wrong
     --out <folder>        Where to put the fixed copies
     --in-place            Change the original file instead of making a copy
@@ -35,7 +36,7 @@ async function copy(from, to) {
 
 /** Only the header changes, so copy the file whole and write over the few bytes that differ. */
 async function save(path, target, file, r) {
-  if (!r.grew) {
+  if (!r.grew && !r.moved) {
     if (target !== path) await copy(path, target);
     const h = await open(target, 'r+');
     try { for (const c of r.changed) await writeAll(h, Uint8Array.from(c.now), c.at); } finally { await h.close(); }
@@ -66,21 +67,22 @@ async function one(path, o) {
     console.log(`\n  ${bold(clean(basename(path)))}  ${dim(`${i.codec} (${i.tag}), ${i.width}×${i.height}, looks ${shapeName(i.shape)}${i.rotation ? `, turned ${i.rotation}°` : ''}`)}`);
     for (const f of i.faults) console.log(`  ${red(f.title + '.')} ${f.detail}`);
     if (i.note) console.log(`  ${i.note}`);
+    if (i.late && (o.check || o.web)) console.log(`  Its index is at the end, so on a web page it may be slow to start.${o.web ? '' : ' Use --web to move it to the front.'}`);
     if (o.check) { if (!i.faults.length && !i.note) console.log(`  ${green('Nothing wrong with its labels.')}`); return i.faults.length ? 1 : 0; }
-    const r = await fix(file, { turn: Number(o.turn ?? 0), shape: o.shape && parseShape(o.shape) });
+    const r = await fix(file, { turn: Number(o.turn ?? 0), shape: o.shape && parseShape(o.shape), front: o.web });
     if (r.same) { if (!i.faults.length && !i.note) console.log(`  ${green('Nothing to fix.')}`); return 0; }
-    if (o['in-place'] && r.grew) throw new Error('This fix makes the header longer, so it needs a new copy. Leave out --in-place.');
+    if (o['in-place'] && (r.grew || r.moved)) throw new Error(`This fix ${r.moved ? 'moves the index' : 'makes the header longer'}, so it needs a new copy. Leave out --in-place.`);
     const ext = extname(path), target = o['in-place'] ? path : join(o.out ?? dirname(path), `${basename(path, ext)}-fixed${ext}`);
     try { await save(path, target, file, r); } catch (e) { throw e.code === 'EEXIST' ? new Error(`${target} already exists. Move it or use --out.`) : e; }
     await utimes(target, stat.atime, stat.mtime);
-    console.log(`  ${green(label ? 'Fixed.' : 'Done.')} ${r.grew ? `Added ${r.grew} bytes to the header` : `Changed ${r.count} of ${n(stat.size)} bytes`}. ${dim(`Saved ${clean(target)}`)}`);
+    console.log(`  ${green(label ? 'Fixed.' : 'Done.')} ${r.moved ? 'Moved the index to the front' : r.grew ? `Added ${r.grew} bytes to the header` : `Changed ${r.count} of ${n(stat.size)} bytes`}. ${dim(`Saved ${clean(target)}`)}`);
     return 0;
   } finally { await h.close(); }
 }
 
 try {
   const { values: o, positionals: files } = parseArgs({ allowPositionals: true, options: {
-    turn: { type: 'string' }, shape: { type: 'string' }, check: { type: 'boolean' }, out: { type: 'string' }, 'in-place': { type: 'boolean' },
+    turn: { type: 'string' }, shape: { type: 'string' }, check: { type: 'boolean' }, web: { type: 'boolean' }, out: { type: 'string' }, 'in-place': { type: 'boolean' },
     help: { type: 'boolean', short: 'h' }, version: { type: 'boolean', short: 'v' } } });
   if (o.version) console.log(JSON.parse(readFileSync(new URL('../package.json', import.meta.url))).version);
   else if (o.help || !files.length) console.log(HELP);
